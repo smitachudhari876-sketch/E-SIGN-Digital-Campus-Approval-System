@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>E-SIGN | Mobile Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #3730a3;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 450px;
+            background: #ffffff;
+            min-height: 100vh;
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Prevent container level scrolling */
+        }
+
+        #app {
+            flex: 1;
+            overflow-y: auto; /* Allow internal scrolling */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .huge-text {
+            font-size: 3.5rem;
+            line-height: 1;
+            letter-spacing: -0.05em;
+            font-weight: 800;
+        }
+
+        .section-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.95);
+        }
+
+        /* Fixed Bottom Nav with Blur */
+        .bottom-nav {
+            position: absolute; /* Stick to bottom of container */
+            bottom: 0;
+            width: 100%;
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            display: flex;
+            justify-content: space-around;
+            padding: 0.8rem 0 calc(0.8rem + env(safe-area-inset-bottom));
+            border-top: 1px solid rgba(0,0,0,0.05);
+            z-index: 100;
+        }
+
+        /* Navigation Padding Helper */
+        .content-spacer {
+            padding-bottom: 100px; /* Ensures content clears the bottom nav */
+        }
+
+        .page-enter {
+            animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes scan { 0% { top: 0; } 50% { top: 100%; } 100% { top: 0; } }
+        
+        .scan-line {
+            animation: scan 2s infinite linear;
+        }
+    </style>
+</head>
+<body class="bg-slate-100">
+    <div id="app-container">
+        <div id="app"></div>
+    </div>
+
+    <script>
+        // --- State ---
+        let state = {
+            view: 'welcome',
+            role: null,
+            requests: [
+                {
+                    id: 'REQ-990',
+                    studentName: 'Aarav Sharma',
+                    type: 'Night Out',
+                    reason: 'Family Event',
+                    date: '2024-03-25',
+                    status: 'Pending',
+                    approvals: { teacher: 'Approved', warden: 'Pending' }
+                }
+            ]
+        };
+
+        const TYPES = [
+            { id: 'leave', label: 'Leave', icon: '🏠' },
+            { id: 'night', label: 'Night', icon: '🌙' },
+            { id: 'od', label: 'OD', icon: '📝' },
+            { id: 'event', label: 'Event', icon: '🎉' }
+        ];
+
+        // --- Router ---
+        function navigate(view, role = null) {
+            state.view = view;
+            if (role) state.role = role;
+            render();
+            const app = document.getElementById('app');
+            app.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- Render ---
+        function render() {
+            const root = document.getElementById('app');
+            root.innerHTML = '';
+            root.className = "page-enter";
+            
+            switch (state.view) {
+                case 'welcome': renderWelcome(root); break;
+                case 'login': renderLogin(root); break;
+                case 'student-dash': renderStudentDash(root); break;
+                case 'authority-dash': renderAuthorityDash(root); break;
+                case 'apply-form': renderApplyForm(root); break;
+                case 'track-status': renderTrackStatus(root); break;
+                case 'gate-pass': renderGatePass(root); break;
+                case 'security-dash': renderSecurityDash(root); break;
+            }
+        }
+
+        function renderWelcome(container) {
+            container.innerHTML = `
+                <div class="p-8 flex flex-col justify-center min-h-screen bg-white">
+                    <div class="mb-12">
+                        <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mb-8 shadow-2xl shadow-indigo-200">
+                            <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                        </div>
+                        <h1 class="huge-text text-slate-900">E-SIGN<span class="text-indigo-600">.</span></h1>
+                        <p class="text-xl text-slate-500 mt-4 font-medium">Digital Campus Pass & Approval System</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        ${['Student', 'Authority', 'Security'].map(r => `
+                            <button onclick="navigate('login', '${r}')" class="w-full p-6 bg-slate-50 rounded-[2rem] flex items-center justify-between group hover:bg-indigo-50 transition-all border border-transparent hover:border-indigo-100">
+                                <div class="flex items-center gap-5">
+                                    <span class="text-3xl">${r === 'Student' ? '🎓' : r === 'Authority' ? '👔' : '🛡️'}</span>
+                                    <span class="text-xl font-bold text-slate-800">${r} Portal</span>
+                                </div>
+                                <span class="text-slate-300 group-hover:text-indigo-600">→</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLogin(container) {
+            container.innerHTML = `
+                <div class="p-8 pt-16">
+                    <button onclick="navigate('welcome')" class="mb-10 text-slate-400 font-bold flex items-center gap-2">← BACK</button>
+                    <h2 class="huge-text mb-2">${state.role}</h2>
+                    <p class="text-xl text-slate-400 font-medium mb-12">Identify yourself to continue.</p>
+
+                    <div class="space-y-6">
+                        <input type="text" placeholder="ID Number" class="w-full p-6 bg-slate-100 rounded-3xl font-bold text-lg outline-none focus:ring-4 focus:ring-indigo-100 border-none">
+                        <input type="password" placeholder="Password" class="w-full p-6 bg-slate-100 rounded-3xl font-bold text-lg outline-none focus:ring-4 focus:ring-indigo-100 border-none">
+                        <button onclick="handleLogin()" class="w-full p-6 btn-primary text-white rounded-[2rem] font-bold text-xl shadow-xl shadow-indigo-100 mt-4">Login Now</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderStudentDash(container) {
+            const hasApproved = state.requests.some(r => r.status === 'Approved');
+            container.innerHTML = `
+                <div class="p-6">
+                    <header class="flex justify-between items-center mb-10 pt-4">
+                        <div>
+                            <p class="text-slate-400 font-bold text-xs uppercase tracking-widest">Welcome,</p>
+                            <h3 class="text-3xl font-extrabold text-slate-900 leading-tight">Aarav Sharma</h3>
+                        </div>
+                        <div class="w-14 h-14 rounded-full bg-slate-200 border-4 border-white shadow-lg overflow-hidden">
+                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Aarav" alt="avatar">
+                        </div>
+                    </header>
+
+                    <div class="space-y-8">
+                        <!-- Big Action Card -->
+                        <div onclick="navigate('apply-form')" class="btn-primary p-8 rounded-[3rem] text-white shadow-2xl shadow-indigo-200 relative overflow-hidden active:scale-95 transition-transform">
+                            <div class="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
+                            <h4 class="text-3xl font-extrabold mb-2">Request Pass</h4>
+                            <p class="text-indigo-100 font-medium opacity-80">Apply for leave or permissions</p>
+                            <div class="mt-8 bg-white/20 inline-block px-5 py-2 rounded-full font-bold text-sm">Create New +</div>
+                        </div>
+
+                        <!-- Secondary Cards -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div onclick="navigate('track-status')" class="bg-white p-7 rounded-[2.5rem] border border-slate-100 shadow-sm active:bg-slate-50 transition-colors">
+                                <span class="text-3xl mb-4 block">⏳</span>
+                                <p class="font-extrabold text-slate-800 text-lg">Track</p>
+                                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Requests</p>
+                            </div>
+                            <div onclick="${hasApproved ? "navigate('gate-pass')" : "showToast('No active passes', 'error')"}" class="bg-white p-7 rounded-[2.5rem] border border-slate-100 shadow-sm active:bg-slate-50 transition-colors">
+                                <span class="text-3xl mb-4 block">🎫</span>
+                                <p class="font-extrabold text-slate-800 text-lg">Active</p>
+                                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Gate Passes</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h5 class="section-title mb-6 flex justify-between items-center">
+                                <span>Quick Status</span>
+                                <span class="text-xs text-indigo-600 font-bold uppercase tracking-widest">Recent</span>
+                            </h5>
+                            <div class="space-y-4">
+                                ${state.requests.map(req => `
+                                    <div class="p-6 bg-slate-50 rounded-3xl flex items-center justify-between border border-slate-100/50">
+                                        <div class="flex items-center gap-4">
+                                            <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center shadow-sm text-2xl">${req.type === 'Night Out' ? '🌙' : '🏠'}</div>
+                                            <div>
+                                                <p class="font-extrabold text-slate-800">${req.type}</p>
+                                                <p class="text-[11px] font-black text-slate-400 uppercase tracking-wider">${req.date}</p>
+                                            </div>
+                                        </div>
+                                        <span class="px-4 py-1.5 ${req.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} rounded-full text-[10px] font-black uppercase">
+                                            ${req.status}
+                                        </span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="content-spacer"></div>
+                </div>
+                ${renderBottomNav('home')}
+            `;
+        }
+
+        function renderApplyForm(container) {
+            container.innerHTML = `
+                <div class="p-8 pb-12">
+                    <button onclick="navigate('student-dash')" class="mb-10 text-slate-400 font-bold flex items-center gap-2">← DISCARD</button>
+                    <h2 class="huge-text mb-8">Apply<span class="text-indigo-600">.</span></h2>
+                    
+                    <div class="space-y-10">
+                        <div>
+                            <p class="text-[11px] font-black text-slate-400 uppercase mb-5 tracking-widest">Select Category</p>
+                            <div class="grid grid-cols-4 gap-3">
+                                ${TYPES.map(t => `
+                                    <button onclick="selectType(this)" class="p-4 bg-slate-50 rounded-2xl border-2 border-transparent transition-all flex flex-col items-center gap-2 active:scale-95">
+                                        <span class="text-2xl">${t.icon}</span>
+                                        <span class="text-[10px] font-black uppercase text-slate-600">${t.label}</span>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="space-y-8">
+                            <div class="space-y-3">
+                                <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Departure Date</label>
+                                <input type="date" id="f-date" class="w-full p-6 bg-slate-100 rounded-3xl font-bold border-none outline-none focus:ring-4 focus:ring-indigo-100">
+                            </div>
+                            <div class="space-y-3">
+                                <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Justification</label>
+                                <textarea id="f-reason" placeholder="Explain the reason for request..." class="w-full p-6 bg-slate-100 rounded-3xl font-bold h-40 border-none outline-none focus:ring-4 focus:ring-indigo-100 resize-none"></textarea>
+                            </div>
+                            <button onclick="submitApplication()" class="w-full p-7 btn-primary text-white rounded-[2.5rem] font-bold text-xl shadow-2xl shadow-indigo-100">Send Approval Request</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTrackStatus(container) {
+            container.innerHTML = `
+                <div class="p-8">
+                    <h2 class="huge-text mb-2">History</h2>
+                    <p class="text-xl text-slate-400 font-medium mb-10">All your submissions</p>
+                    
+                    <div class="space-y-4">
+                        ${state.requests.map(req => `
+                             <div class="p-6 bg-white border border-slate-100 rounded-[2rem] shadow-sm">
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="text-xs font-black text-indigo-600 uppercase tracking-widest">${req.id}</span>
+                                    <span class="px-3 py-1 ${req.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} rounded-lg text-[10px] font-black uppercase">
+                                        ${req.status}
+                                    </span>
+                                </div>
+                                <h4 class="text-xl font-extrabold text-slate-800">${req.type}</h4>
+                                <p class="text-slate-400 text-sm font-medium mb-4">${req.date}</p>
+                                <p class="text-sm text-slate-500 line-clamp-2 italic">"${req.reason}"</p>
+                             </div>
+                        `).join('')}
+                    </div>
+                    <div class="content-spacer"></div>
+                </div>
+                ${renderBottomNav('track')}
+            `;
+        }
+
+        function renderSecurityDash(container) {
+            container.innerHTML = `
+                <div class="bg-slate-950 min-h-screen p-8 text-white flex flex-col">
+                    <!-- Top Navigation for Scanner -->
+                    <div class="flex justify-between items-center mb-12">
+                        <button onclick="navigate('welcome')" class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center border border-white/10 active:bg-white/10">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                        <span class="text-xs font-black uppercase tracking-[0.3em] text-white/40">Terminal Active</span>
+                        <div class="w-12 h-12"></div>
+                    </div>
+
+                    <div class="flex-1 flex flex-col items-center justify-center">
+                        <div class="w-full max-w-[280px] aspect-square border-2 border-rose-500/30 rounded-[3.5rem] p-12 flex flex-col items-center justify-center relative overflow-hidden group">
+                            <!-- Scanning Line Effect -->
+                            <div class="absolute top-0 w-full h-1 bg-rose-500 shadow-[0_0_20px_red] scan-line z-10"></div>
+                            <div class="absolute inset-0 bg-gradient-to-b from-rose-500/10 to-transparent opacity-20"></div>
+                            
+                            <span class="text-7xl mb-6 grayscale opacity-80 group-hover:grayscale-0 transition-all">📷</span>
+                            <p class="text-xs font-black uppercase tracking-[0.2em] text-rose-500 text-center">Place QR Code<br>Within Frame</p>
+                            
+                            <!-- Interaction Trigger -->
+                            <button onclick="simulateSuccessfulScan()" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">Start Scan</button>
+                        </div>
+
+                        <div class="text-center mt-12">
+                            <h3 class="text-3xl font-extrabold tracking-tight">Gate Terminal</h3>
+                            <p class="text-slate-500 mt-3 font-medium text-lg leading-relaxed">Secure campus entry/exit logging system.</p>
+                        </div>
+                    </div>
+
+                    <!-- Footer Back Action -->
+                    <div class="mt-auto pt-10 pb-4">
+                        <button onclick="navigate('welcome')" class="w-full p-6 rounded-[2.5rem] border border-white/10 bg-white/5 font-bold text-white/60 hover:text-white transition-colors">
+                            Exit Terminal & Go Home
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderGatePass(container) {
+            const pass = state.requests.find(r => r.status === 'Approved') || state.requests[0];
+            container.innerHTML = `
+                <div class="p-8 min-h-screen flex flex-col items-center justify-center bg-indigo-600 text-white">
+                    <button onclick="navigate('student-dash')" class="mb-12 font-bold text-white/60 p-4 active:text-white transition-colors">← CLOSE PASS</button>
+                    
+                    <div class="bg-white text-slate-900 rounded-[3.5rem] p-10 w-full text-center shadow-2xl relative">
+                        <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-16 h-1.5 bg-slate-200 rounded-full"></div>
+                        
+                        <p class="text-[10px] font-black text-indigo-600 uppercase tracking-[0.3em] mb-8">Security Clearance</p>
+                        
+                        <div class="bg-slate-50 p-8 rounded-[2.5rem] mb-10 flex items-center justify-center border border-slate-100 shadow-inner">
+                            <div class="grid grid-cols-6 gap-2.5 opacity-90">
+                                ${Array(36).fill(0).map(() => `<div class="w-4 h-4 ${Math.random() > 0.4 ? 'bg-slate-900' : 'bg-transparent'} rounded-[3px]"></div>`).join('')}
+                            </div>
+                        </div>
+
+                        <h3 class="text-3xl font-extrabold mb-1">${pass.studentName}</h3>
+                        <p class="text-slate-400 font-bold mb-8 uppercase text-xs tracking-widest">${pass.id}</p>
+
+                        <div class="flex border-t border-slate-100 pt-8 gap-6 text-left">
+                            <div class="flex-1">
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">Validity</p>
+                                <p class="font-bold text-slate-800">${pass.date}</p>
+                            </div>
+                            <div class="flex-1 text-right">
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">Pass Verified</p>
+                                <p class="font-bold text-emerald-600">AUTHORIZED</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="mt-12 text-[10px] font-black uppercase tracking-widest opacity-60">Single-Use Pass • Blockchained</p>
+                </div>
+            `;
+        }
+
+        function renderBottomNav(active) {
+            return `
+                <div class="bottom-nav">
+                    <button onclick="navigate('student-dash')" class="flex flex-col items-center gap-1 w-20 transition-all ${active==='home' ? 'text-indigo-600' : 'text-slate-300'}">
+                        <span class="text-2xl">${active==='home' ? '🏠' : '🏠'}</span>
+                        <span class="text-[10px] font-black uppercase tracking-tighter">Home</span>
+                    </button>
+                    <button onclick="navigate('track-status')" class="flex flex-col items-center gap-1 w-20 transition-all ${active==='track' ? 'text-indigo-600' : 'text-slate-300'}">
+                        <span class="text-2xl">${active==='track' ? '⏳' : '⏳'}</span>
+                        <span class="text-[10px] font-black uppercase tracking-tighter">Status</span>
+                    </button>
+                    <button onclick="navigate('welcome')" class="flex flex-col items-center gap-1 w-20 text-slate-300">
+                        <span class="text-2xl opacity-50">👤</span>
+                        <span class="text-[10px] font-black uppercase tracking-tighter">Logout</span>
+                    </button>
+                </div>
+            `;
+        }
+
+        // --- Logic Handlers ---
+        function handleLogin() {
+            if (state.role === 'Student') navigate('student-dash');
+            else if (state.role === 'Authority') navigate('authority-dash');
+            else navigate('security-dash');
+        }
+
+        function simulateSuccessfulScan() {
+            showToast('Pass Validated!', 'success');
+            // Successful scan logic: Feedback then Redirect
+            setTimeout(() => {
+                navigate('welcome'); 
+                showToast('Log Entry Recorded', 'success');
+            }, 1000);
+        }
+
+        function selectType(btn) {
+            document.querySelectorAll('[onclick="selectType(this)"]').forEach(el => {
+                el.classList.remove('border-indigo-600', 'bg-indigo-50', 'ring-4', 'ring-indigo-50');
+                el.querySelector('span:last-child').classList.replace('text-indigo-700', 'text-slate-600');
+            });
+            btn.classList.add('border-indigo-600', 'bg-indigo-50', 'ring-4', 'ring-indigo-50');
+            btn.querySelector('span:last-child').classList.replace('text-slate-600', 'text-indigo-700');
+        }
+
+        function submitApplication() {
+            const date = document.getElementById('f-date').value;
+            const reason = document.getElementById('f-reason').value;
+            if(!date || !reason) return showToast('Fill all fields', 'error');
+
+            state.requests.unshift({
+                id: 'REQ-' + Math.floor(100+Math.random()*900),
+                studentName: 'Aarav Sharma',
+                type: 'Manual App',
+                reason, date, status: 'Pending',
+                approvals: { teacher: 'Pending', warden: 'Pending' }
+            });
+            showToast('Request Sent!');
+            setTimeout(() => navigate('student-dash'), 800);
+        }
+
+        function showToast(msg, type='success') {
+            const t = document.createElement('div');
+            t.className = `fixed top-12 left-1/2 -translate-x-1/2 px-8 py-4 rounded-full text-white font-bold z-[200] shadow-2xl transition-all duration-300 flex items-center gap-3 ${type==='success'?'bg-emerald-600':'bg-rose-500'}`;
+            t.innerHTML = `${type==='success' ? '✓' : '✕'} <span>${msg}</span>`;
+            document.body.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translate(-50%, -20px)'; setTimeout(() => t.remove(), 300); }, 2500);
+        }
+
+        function renderAuthorityDash(container) {
+             container.innerHTML = `
+                <div class="p-8">
+                    <button onclick="navigate('welcome')" class="mb-8 font-bold text-slate-400 flex items-center gap-2">← LOGOUT</button>
+                    <h2 class="huge-text mb-2">Queue</h2>
+                    <p class="text-xl text-slate-400 font-medium mb-10">Sign requests for approval</p>
+
+                    <div class="space-y-6">
+                        ${state.requests.map(req => `
+                            <div class="p-7 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm">
+                                <div class="flex justify-between items-start mb-5">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center font-bold text-indigo-600">AS</div>
+                                        <div>
+                                            <p class="text-lg font-extrabold text-slate-800">${req.studentName}</p>
+                                            <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest">${req.type}</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[10px] font-black text-slate-300">${req.date}</span>
+                                </div>
+                                <p class="text-sm text-slate-500 mb-8 font-medium italic">"${req.reason}"</p>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <button onclick="approve('${req.id}')" class="p-5 bg-indigo-600 text-white rounded-[1.5rem] font-bold text-sm shadow-xl shadow-indigo-100">Approve</button>
+                                    <button onclick="navigate('welcome')" class="p-5 bg-slate-50 text-slate-400 rounded-[1.5rem] font-bold text-sm">Deny</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="content-spacer"></div>
+                </div>
+            `;
+        }
+
+        function approve(id) {
+            state.requests = state.requests.map(r => r.id === id ? {...r, status: 'Approved'} : r);
+            showToast('Approved!');
+            render();
+        }
+
+        // Init
+        render();
+    </script>
+</body>
+</html>
